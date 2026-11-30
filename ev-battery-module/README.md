@@ -15,17 +15,18 @@ A full thermal design workflow for a 15-cell Li-ion battery module, starting fro
 
 | Metric | Value | Limit | Status |
 |--------|-------|--------|--------|
-| Peak temperature (ANSYS FEA) | 42.2 °C | < 60 °C | ✅ PASS |
+| Peak temperature (ANSYS FEA) | 42.2 °C | < 45 °C design target (60 °C hard limit) | ✅ PASS |
 | Temperature gradient (ΔT) | 1.4 °C | < 5 °C | ✅ PASS |
 | Max surface heat flux | 8054 W/m² | — | — |
-| Python prediction (lumped) | 38.2 °C | — | ✅ PASS |
-| Model agreement | 10.5 % | ≤ ±15 % | ✅ Within tolerance |
+| Python prediction (lumped, 6 cooled faces) | 38.3 °C | — | ✅ PASS |
+| Python prediction (lumped, same 5 faces as FEA) | 41.3 °C | — | ✅ PASS |
+| Model agreement | 10 % → 2 % once boundary conditions match | ≤ ±15 % | ✅ |
 
 ---
 
 ## Project overview
 
-The module houses 15 × 21700 cylindrical Li-ion cells in a 3 × 5 grid inside an Aluminium 6061-T6 enclosure. At a 2C discharge rate each cell dissipates 2 W (I²R), giving a total heat load of 30 W. The project answers one question: what cooling strategy keeps every cell below 60 °C?
+The module houses 15 × 21700 cylindrical Li-ion cells in a 3 × 5 grid inside an Aluminium 6061-T6 enclosure. At a 2C discharge rate each cell dissipates 2 W (I²R), giving a total heat load of 30 W. The project answers one question: what is the least cooling hardware that keeps every cell below a 45 °C design target (chosen for cell life; 60 °C is the hard limit)?
 
 The workflow has four phases:
 
@@ -47,7 +48,7 @@ The workflow has four phases:
 | Cell diameter / height | 21 mm / 70 mm |
 | Pitch (centre to centre) | 23 mm |
 | Pocket depth | 73 mm (3 mm floor) |
-| Clearance, cell to wall | 2 mm |
+| Outer wall / web between pockets | 2 mm |
 | Thermal conductivity (k) | 160 W/mK |
 
 ---
@@ -73,11 +74,11 @@ h_required = Q / (A_eff × ΔT_max)
 
 | Cooling Method | h (W/m²K) | T_max (°C) | Status |
 |----------------|-----------|------------|--------|
-| Natural convection | 8 | 91.4 | ❌ FAIL |
-| **Forced air (selected)** | **50** | **38.2** | **✅ PASS** |
-| Liquid cooling | 500 | 25.6 | ✅ PASS |
+| Natural convection | 10 | 91.4 | ❌ FAIL |
+| **Forced air (selected)** | **50** | **38.3** | **✅ PASS** |
+| Liquid cooling | 500 | 26.3 | ✅ PASS |
 
-Forced air at h = 50 W/m²K gives a 17.8 °C thermal margin to the 60 °C limit.
+Forced air at h = 50 W/m²K gives a 6.7 °C margin to the 45 °C design target in the lumped model (2.8 °C in the FEA).
 
 ### Biot number check
 
@@ -91,9 +92,9 @@ Bi << 0.1, so the lumped capacitance model is valid.
 
 | Scenario | τ (min) |
 |----------|---------|
-| Natural convection | 21.5 |
-| Forced air | 4.3 |
-| Liquid cooling | 0.4 |
+| Natural convection | 62.7 |
+| Forced air | 12.5 |
+| Liquid cooling | 1.3 |
 
 ---
 
@@ -105,7 +106,7 @@ Housing built as a parametric solid body with 15 cylindrical cell pockets.
 1. Extrude solid box, 71 × 117 × 76 mm
 2. Sketch 15 circles (Ø21 mm) on top face: 3 × 5 grid at 23 mm pitch, first centre at 12.5 mm from each outer wall
 3. Extrude Cut 73 mm deep, leaving a 3 mm structural floor
-4. No shell operation needed. The 2 mm clearance between cell and wall is defined by the pocket geometry itself
+4. No shell operation needed. The 2 mm outer wall and the 2 mm webs between pockets come from the 23 mm pitch and 12.5 mm edge distance
 
 ---
 
@@ -132,11 +133,22 @@ Max heat flux 8054 W/m² appears at the base of the centre column pockets, where
 
 ---
 
+## Design review (revision B, in progress)
+
+Checking the design after the FEA turned up three things to change:
+
+1. **Required cooling was under-estimated.** With the open top face, the honest requirement is h ≥ 41 W/m²K, not 33. The fan (h = 50) still passes, with 2.8 °C margin in the FEA.
+2. **No assembly clearance.** The pockets are Ø21.0 mm, the same as the nominal cell. Worst-case radial stack with cell +0.10, pocket ±0.05 and position 0.05 mm gives −0.125 mm (interference). A Ø21.4 mm pocket gives +0.075 mm worst case; webs drop from 2.0 to 1.6 mm. See `tolerance_stack.py`.
+3. **The clearance is an air gap.** Next step: fill it with thermally conductive potting, model it as a contact resistance, and re-run the FEA with the 1.6 mm webs.
+
+---
+
 ## Repository structure
 
 ```
 ev-battery-module/
 ├── battery_thermal.py             # Main Python analysis (172 lines)
+├── tolerance_stack.py             # Cell-to-pocket clearance stack-up (revision B)
 ├── EBM_Engineering_Drawing.svg    # ISO 2D drawing — vector format
 ├── EBM_Engineering_Drawing.html   # ISO 2D drawing — web embed
 ├── Code_Explained_EBM_Thermal.pdf # 16-page code walkthrough
@@ -173,13 +185,13 @@ The script outputs:
 ## Engineering decisions
 
 **Why forced air and not liquid cooling?**
-Liquid cooling gets down to 25.6 °C but doubles system complexity and adds leak risk. Forced air at 38.2 °C still leaves a 22 °C margin below the 60 °C limit, plus another 17.8 °C beyond that. For a module running at 2C discharge, forced air is the better choice.
+Liquid cooling gets down to 26.3 °C but adds a pump, cold plate, coolant and seals for a 30 W load. Forced air at 38.3 °C meets the 45 °C design target with one fan, so it is the simpler choice for a module running at 2C.
 
 **Why Al 6061-T6?**
-High thermal conductivity (160 W/mK), good machinability for the pocket features, and enough strength for automotive vibration loads. The 2 mm wall clearance and 3 mm floor both sit within typical CNC tolerances.
+High thermal conductivity (160 W/mK), good machinability for the pocket features, and enough strength for automotive vibration loads. The 2 mm walls and webs and the 3 mm floor are machinable from billet.
 
-**Python vs ANSYS — why is there a 10.5% difference?**
-The lumped model treats the housing as isothermal, so it can't capture 3D corner heat flux concentration or the effect of the open top face reducing effective cooling area. The 10.5% gap falls within the ±15% tolerance expected from analytical models, and both methods reach the same design conclusion anyway.
+**Python vs ANSYS: where did the 10 % gap come from?**
+The Python model cooled all 6 faces (A = 0.0452 m²); the FEA left the top face open (A = 0.0369 m²). With the same 5 faces the lumped model gives 25 + 30/(50 × 0.0369) = 41.3 °C, 2 % from the FEA. The rest is the 1.4 °C conduction spread inside the block, which a single lumped temperature cannot show. Matching boundary conditions first would have caught this earlier.
 
 ---
 
