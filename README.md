@@ -10,7 +10,7 @@ Six CAE and simulation projects covering thermal design, structural FEA, fatigue
 
 ### 🔋 [EV Battery Module — Thermal Design & Validation](ev-battery-module/)
 15-cell Li-ion battery module thermal design. Python heat transfer analysis, Fusion 360 CAD, ANSYS Steady-State Thermal FEA.
-**Result:** 42.2 °C peak temperature, PASS against the 60 °C limit.
+**Result:** 42.2 °C peak cell temperature against a 45 °C design target (60 °C hard limit); a design review then found an assembly-clearance issue, now being fixed in revision B.
 
 ### 🔌 [EV Battery BMS — State of Charge & State of Health Estimation](ev-battery-bms/)
 Extended Kalman Filter SoC estimation against naive Coulomb counting, plus a capacity fade model, on the same cell used in the battery module project.
