@@ -20,7 +20,7 @@ A full vehicle dynamics → CAD → FEA chain for the 992 GT3 front upper wishbo
 | Safety factor (arm average) | 3.45* | ≥ 2.5 | see note |
 | Safety factor (min, tube zone) | < 1.0 | ≥ 2.5 | ❌ FAIL |
 | Max deformation | 50.92 mm | — | flags oversized slenderness |
-| Recommended fix | 20 mm → 25 mm tube OD | — | ~2.4× stiffness gain |
+| First fix studied | 20 mm → 25 mm tube OD | — | ~2.1× bending stiffness, not enough alone (see below) |
 
 *The average safety factor across the whole body (3.45) is skewed by the ball joint boss region, where stress is low. The arm tubes, which are the actual load path, average 414 MPa, 1.5× over yield. See [Discussion](#discussion) for why the headline average is misleading.
 
@@ -73,7 +73,7 @@ Six load cases were evaluated across pure cornering, pure braking, and combined 
 | **LC5** | **Combined (selected)** | **1.2g** | **1.2g** | **11,877** |
 | LC6 | Combined (peak, context only) | 1.5g | 1.5g | 14,845 |
 
-LC5 gives the highest resultant force in the upper link and was chosen as the FEA design load case. LC6 was noted for context but not run to FEA. The geometry clearly fails at LC5 first, so a harder case adds no new information.
+LC5 was chosen as the FEA design load case: a sustained combined cornering-and-braking condition. LC6 (1.5 g + 1.5 g) is a short peak and was noted for context but not run to FEA; the geometry already fails at LC5.
 
 **Applied at the outboard ball joint face:**
 Fz = 6,105 N (vertical) · Fy = 8,346 N (lateral) · Fx = 5,842 N (longitudinal)
@@ -126,16 +126,20 @@ Red zones (FoS < 1) cover most of the arm tubes, so yielding is predicted throug
 
 ---
 
+**Load path assumption (conservative).** The full wheel-force components were applied at the upper ball joint. On a real double wishbone the upper arm carries only part of this, as the spring, damper and lower arm share the load; my own geometry plot gives about 8,067 N in the upper link for LC5. The 414 MPa result is therefore an upper bound, and the next version will apply the link force from the suspension geometry instead.
+
+---
+
 ## Design recommendations
 
 | Ref | Strategy | Geometry | Comment |
 |-----|----------|----------|---------|
-| **R1** | **Increase tube OD** | **25 mm OD, 2 mm wall** | ~55% higher bending stiffness (I scales as d⁴). Low weight penalty, feasible in Al 6061-T6. **Most practical fix.** |
+| **R1** | **Increase tube OD** | **25 mm OD, 2 mm wall** | I rises 2.08×, section modulus 1.66×, mass +28 %. Bending stress falls to about 250 MPa: below yield, but still short of the 110 MPa allowable. **First step, not the whole fix.** |
 | R2 | Increase wall thickness | 20 mm OD, 3 mm wall | Higher mass than R1, simpler tooling. ~30% stress reduction expected. |
 | R3 | Switch to steel (4130 Chromoly) | 16 mm OD, 1.5 mm wall | Higher strength (σy = 460 MPa). Heavier, but standard in club motorsport. |
 | R4 | Carbon fibre sleeve reinforcement | Existing Al tube + CF wrap | High stiffness gain at low mass. Complex to fabricate, premium solution. |
 
-**Next steps:** rebuild with 25 mm OD tubes and run the FEA again (predicted peak stress ≈ 170 MPa, FoS ≈ 1.6, closing most of the gap to 2.5); replace the bore hole fixed supports with remote displacement constraints to remove the inboard singularity; run a mesh convergence study at 2, 3, and 5 mm to confirm the current 3 mm mesh is within 5% of a finer solution.
+**Next steps:** reaching FoS 2.5 needs about 3.8× the section modulus of the current tube (for example 34 × 2.5 mm in 6061-T6, or a steel tube), so re-size and re-run the FEA; replace the bore hole fixed supports with remote displacement constraints to remove the inboard singularity; run a mesh convergence study at 2, 3, and 5 mm to confirm the current 3 mm mesh is within 5% of a finer solution.
 
 ---
 
